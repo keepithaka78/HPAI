@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>카길 HPAI 실시간 관리 시스템</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --cargill-green: #005a2b; --cargill-gold: #f2a900; --bg: #f4f7f4; --red: #d32f2f; --orange: #ef6c00; --blue: #1976d2; }
+    body { font-family: 'Noto Sans KR', sans-serif; margin: 0; background: var(--bg); color: #333; font-size: 14px; }
+    header { background: var(--cargill-green); color: white; padding: 20px; text-align: center; border-bottom: 4px solid var(--cargill-gold); }
+    .container { display: flex; flex-wrap: wrap; padding: 10px; gap: 10px; max-width: 1200px; margin: auto; }
+    .card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); width: 100%; box-sizing: border-box; }
+
+    .summary-scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; }
+    .sum-card { min-width: 170px; background: #fff; border: 1px solid #eee; border-radius: 10px; padding: 12px; flex-shrink: 0; }
+    .sum-title { font-weight: bold; color: var(--cargill-green); font-size: 0.95rem; border-bottom: 2px solid var(--cargill-gold); margin-bottom: 8px; display: block; }
+    .sum-line { font-size: 0.85rem; line-height: 1.5; }
+    .badge-red { color: var(--red); font-weight: bold; }
+    .badge-orange { color: var(--orange); font-weight: bold; }
+    .badge-blue { color: var(--blue); font-weight: bold; }
+    .sum-total { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #ddd; font-weight: bold; color: #111; }
+
+    textarea { width: 100%; height: 100px; border: 2px solid #ddd; border-radius: 10px; padding: 10px; font-size: 1rem; box-sizing: border-box; }
+    .input-row { display: flex; gap: 10px; margin-top: 10px; align-items: stretch; }
+    .code-input { width: 80px; border: 2px solid #ddd; border-radius: 10px; padding: 10px; text-align: center; font-size: 1rem; }
+    .btn-main { flex: 1; background: #ffcc00; border: none; padding: 15px; font-size: 1.2rem; font-weight: bold; border-radius: 10px; cursor: pointer; transition: 0.2s; }
+    .btn-main:hover { background: #e6b800; }
+    .btn-main:disabled { background: #ccc; cursor: not-allowed; }
+
+    .map-box { height: 350px; border-radius: 12px; overflow: hidden; }
+    #map { width: 100%; height: 100%; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
+    th { border-bottom: 2px solid var(--cargill-green); padding: 10px; background: #f9f9f9; font-size: 0.85rem; }
+    td { padding: 12px 2px; border-bottom: 1px solid #eee; text-align: center; font-size: 0.85rem; word-break: break-all; }
+    .cat-badge { padding: 3px 6px; border-radius: 5px; font-size: 0.75rem; font-weight: bold; }
+    .cat-confirmed { background: #ffebee; color: var(--red); }
+    .cat-preventive { background: #fff3e0; color: var(--orange); }
+    .cat-suspicion { background: #e3f2fd; color: var(--blue); }
+
+    footer { text-align: center; padding: 30px 10px; color: #bbb; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div style="font-size: 2.0rem; color: var(--cargill-gold); font-weight: bold; margin-bottom: 5px;">카길 애그리 퓨리나</div>
+  <h1 style="margin:0; font-size: 1.8rem;">HPAI 발생 현황 실시간 지도</h1>
+</header>
+
+<div class="container">
+  <div class="card">
+    <h3 style="margin-top:0; font-size: 1rem; color: var(--cargill-green);">📊 축종별 살처분 현황</h3>
+    <div class="summary-scroll" id="summaryArea">로딩 중...</div>
+  </div>
+
+  <div class="card">
+    <textarea id="rawInput" placeholder="주소, 농장명, 농장주, 축종, 사육규모, 발생일자(확진일자), 예살여부 등 &#10;자유로운 형식으로 입력하시면 됩니다."></textarea>
+    <div class="input-row">
+      <input type="password" id="entryCode" class="code-input" placeholder="코드" maxlength="2">
+      <button class="btn-main" id="submitBtn" onclick="submitData()">데이터 등록</button>
+    </div>
+  </div>
+
+  <div class="card map-box"><div id="map"></div></div>
+
+  <div class="card">
+    <h3 style="margin:0; font-size: 1rem;">📋 발생 목록</h3>
+    <div style="overflow-x: auto;">
+      <table id="dataTable">
+        <colgroup>
+          <col style="width: 15%;">
+          <col style="width: 20%;">
+          <col style="width: 25%;">
+          <col style="width: 18%;">
+          <col style="width: 14%;">
+          <col style="width: 8%;">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>날짜</th>
+            <th>지역</th>
+            <th>농장명(축종)</th>
+            <th>구분</th>
+            <th>규모</th>
+            <th>지도</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer>
+  데이터 문의 : 카길애그리퓨리나 양계판매부장 임진혁 010 9282 8299
+</footer>
+
+<script>
+  let map;
+  let markers = [];
+  let mapsApiKey = '';
+
+  // 설정 로드 및 초기화
+  async function init() {
+    try {
+      const configRes = await fetch('/api/config');
+      const config = await configRes.json();
+      mapsApiKey = config.mapsApiKey;
+
+      // Google Maps 스크립트 동적 로드
+      const script = document.createElement('script');
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${mapsApiKey}&callback=initMap`;
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    } catch (error) {
+      console.error('Failed to load config:', error);
+      document.getElementById('summaryArea').innerHTML = '설정 로드 실패';
+    }
+  }
+
+  function initMap() {
+    map = new google.maps.Map(document.getElementById('map'), {
+      center: {lat: 36.5, lng: 127.8},
+      zoom: 7,
+      disableDefaultUI: true,
+      zoomControl: true
+    });
+    loadData();
+  }
+
+  async function submitData() {
+    const text = document.getElementById('rawInput').value;
+    const code = document.getElementById('entryCode').value;
+    const btn = document.getElementById('submitBtn');
+
+    if (!text) {
+      alert('내용을 입력하세요.');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerText = '데이터 업로드 중...';
+
+    try {
+      const response = await fetch('/api/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rawText: text, code: code })
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        alert('등록 완료!');
+        document.getElementById('rawInput').value = '';
+        document.getElementById('entryCode').value = '';
+        loadData();
+      } else {
+        alert(result.error || '등록 실패');
+      }
+    } catch (error) {
+      alert('오류 발생: ' + error.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerText = '데이터 등록';
+    }
+  }
+
+  async function loadData() {
+    try {
+      const response = await fetch('/api/history');
+      const res = await response.json();
+      renderView(res);
+    } catch (error) {
+      console.error('Failed to load data:', error);
+    }
+  }
+
+  function renderView(res) {
+    const tbody = document.querySelector('#dataTable tbody');
+    const summaryArea = document.getElementById('summaryArea');
+    tbody.innerHTML = '';
+    summaryArea.innerHTML = '';
+    markers.forEach(m => m.setMap(null));
+    markers = [];
+
+    res.summaries.forEach(sum => {
+      const div = document.createElement('div');
+      div.className = 'sum-card';
+      div.innerHTML = `
+        <span class="sum-title">${sum.type}</span>
+        <div class="sum-line">확진: <span class="badge-red">${sum.confirmed.count}건</span> (${sum.confirmed.scale})</div>
+        <div class="sum-line">예방: <span class="badge-orange">${sum.preventive.count}건</span> (${sum.preventive.scale})</div>
+        <div class="sum-line">의심: <span class="badge-blue">${sum.suspicion.count}건</span> (${sum.suspicion.scale})</div>
+        <div class="sum-line sum-total">합계: <span>${sum.total.count}건</span> (${sum.total.scale})</div>
+      `;
+      summaryArea.appendChild(div);
+    });
+
+    res.list.forEach((row, index) => {
+      const cat = row[11];
+      let catClass = 'cat-confirmed';
+      if (cat === '예방적 살처분') catClass = 'cat-preventive';
+      else if (cat === '의심신고') catClass = 'cat-suspicion';
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${row[1]}</td>
+        <td>${row[12]}</td>
+        <td><strong>${row[3]}</strong><br><small>${row[5]}</small></td>
+        <td><span class="cat-badge ${catClass}">${cat}</span></td>
+        <td>${row[6]}</td>
+        <td><button style="border:none; background:none; cursor:pointer; font-size:1.2rem;" onclick="moveTo(${row[8]}, ${row[9]})">📍</button></td>
+      `;
+      tbody.appendChild(tr);
+
+      const lat = parseFloat(row[8]);
+      const lng = parseFloat(row[9]);
+      if (!isNaN(lat) && lat !== 0 && map) {
+        const marker = new google.maps.Marker({
+          position: {lat: lat, lng: lng},
+          map: map,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            fillColor: cat === '의심신고' ? 'blue' : (cat === '예방적 살처분' ? 'orange' : 'red'),
+            fillOpacity: 1,
+            strokeWeight: 1,
+            strokeColor: 'white',
+            scale: 6
+          }
+        });
+        markers.push(marker);
+        if (index === 0) map.setCenter({lat: lat, lng: lng});
+      }
+    });
+  }
+
+  function moveTo(lat, lng) {
+    if (map) {
+      map.setCenter({lat: parseFloat(lat), lng: parseFloat(lng)});
+      map.setZoom(13);
+      window.scrollTo({ top: 400, behavior: 'smooth' });
+    }
+  }
+
+  // 페이지 로드 시 초기화
+  init();
+</script>
+</body>
+</html>
