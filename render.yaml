@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: hpai-management
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SPREADSHEET_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: ENTRY_CODE
+        sync: false
+      - key: GOOGLE_CREDENTIALS_JSON
+        sync: false
